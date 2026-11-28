@@ -52,6 +52,7 @@ export function drawCarLights(
   iy: (c: Car) => number,
   ih: (c: Car) => number,
   pass: 'beams' | 'lamps',
+  heat?: (c: Car) => number,
 ): void {
   const K = (CONFIG.CAR_LEN + 4) / 4;
   const P = Math.SQRT1_2;
@@ -106,6 +107,21 @@ export function drawCarLights(
       g.fillRect(rear[0] - rr, rear[1] - rr, rr * 2, rr * 2);
       continue;
     }
+    const hot = heat?.(car) ?? 0;
+    if (hot > 0.12) {
+      // glowing brake discs: all four wheels, orange growing with the heat
+      for (const fx of [1.3, -1.3]) {
+        for (const side of [-0.8, 0.8]) {
+          const [x, y] = pt(fx, side, 0.25);
+          const r = 2 + 3.5 * hot;
+          const hg = g.createRadialGradient(x, y, 0.3, x, y, r);
+          hg.addColorStop(0, `rgba(255,170,60,${0.35 + 0.6 * hot})`);
+          hg.addColorStop(1, 'rgba(255,80,20,0)');
+          g.fillStyle = hg;
+          g.fillRect(x - r, y - r, r * 2, r * 2);
+        }
+      }
+    }
     if (sn > -0.2) {
       for (const side of [-0.55, 0.55]) {
         const [x, y] = pt(LAMP_X, side, LAMP_Z);
@@ -140,6 +156,7 @@ export function drawCars(
   iy: (c: Car) => number,
   ih: (c: Car) => number,
   fine?: Car,
+  heat?: (c: Car) => number,
 ): void {
   const visible = cars.filter((c) => inView(cam, c.x, c.y, 40)).sort((p, q) => iy(p) - iy(q));
   drawCarLights(g, visible, cam, ix, iy, ih, 'beams');
@@ -150,7 +167,7 @@ export function drawCars(
         : carGlowSprite(car.colorIdx, carDirIndex(ih(car)));
     g.drawImage(spr, Math.round(ix(car)) - cam.x - CAR_ANCHOR_X, Math.round(iy(car)) - cam.y - CAR_ANCHOR_Y);
   }
-  drawCarLights(g, visible, cam, ix, iy, ih, 'lamps');
+  drawCarLights(g, visible, cam, ix, iy, ih, 'lamps', heat);
 }
 
 export function inView(cam: Cam, x: number, y: number, margin: number): boolean {
@@ -192,4 +209,19 @@ export function drawOil(g: CanvasRenderingContext2D, oil: readonly OilSlick[], c
     g.fill();
     g.restore();
   }
+}
+
+let vignette: { w: number; h: number; g: CanvasGradient; ctx: CanvasRenderingContext2D } | null = null;
+
+/** A light, constant darkening towards the corners of the race view. */
+export function drawVignette(g: CanvasRenderingContext2D, w: number, h: number): void {
+  if (!vignette || vignette.w !== w || vignette.h !== h || vignette.ctx !== g) {
+    const r = Math.hypot(w, h) / 2;
+    const gr = g.createRadialGradient(w / 2, h / 2, r * 0.55, w / 2, h / 2, r);
+    gr.addColorStop(0, 'rgba(0,0,0,0)');
+    gr.addColorStop(1, 'rgba(0,0,0,0.38)');
+    vignette = { w, h, g: gr, ctx: g };
+  }
+  g.fillStyle = vignette.g;
+  g.fillRect(0, 0, w, h);
 }

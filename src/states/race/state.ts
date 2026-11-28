@@ -3,9 +3,10 @@ import { PIT_SOON_LAPS, stepCabin } from '../../gfx/fpv/cabin';
 import { cockpitOverlayMs } from '../../gfx/fpv/timing';
 import { drawCockpitView, prewarmCockpitView, prewarmScene } from '../../gfx/fpv/view';
 import { Particles } from '../../gfx/particles';
+import { BrakeHeat, SkidMarks } from '../../gfx/skidmarks';
 import { driverName, prewarmPlayerCar } from '../../gfx/vehicles';
 import { joltOf, VHS_CUT_S, VHS_S, VhsGlitch } from '../../gfx/vhs';
-import { drawCars, drawOil, drawTrack, trackCanvas } from '../../gfx/world';
+import { drawCars, drawOil, drawTrack, drawVignette, trackCanvas } from '../../gfx/world';
 import { keyLabel } from '../../input';
 import { inFrame, layout } from '../../layout';
 import { type Car, isStranded } from '../../race/car';
@@ -68,6 +69,8 @@ export class RaceState implements State {
   private lightsShown = 0;
   private lights: StartLights | null = null;
   private readonly particles = new Particles();
+  private readonly skids = new SkidMarks();
+  private readonly heat = new BrakeHeat();
   private seed: number;
   private fps = 0;
   private lastRender = performance.now();
@@ -92,6 +95,8 @@ export class RaceState implements State {
 
   private newRace(): Race {
     this.particles?.clear();
+    this.skids?.clear();
+    this.heat?.clear();
     this.camera?.reset();
     this.glitch?.reset();
     this.controls?.reset();
@@ -376,6 +381,8 @@ export class RaceState implements State {
     stepCabin(this.race, dt);
     this.particles.emit(this.race.cars, dt);
     this.particles.update(dt);
+    this.skids.update(this.race.cars, dt);
+    this.heat.update(this.race.cars, dt);
     this.updateWatch();
     const focus = this.watched ?? this.race.player;
     this.camera.update(this.race.track, focus, dt);
@@ -479,11 +486,14 @@ export class RaceState implements State {
     g.rect(0, 0, view.w, view.h);
     g.clip();
     drawTrack(g, race.track, cam);
+    this.skids.render(g, cam);
     drawOil(g, race.oil, cam);
     this.particles.renderSmoke(g, cam);
 
-    drawCars(g, race.cars, cam, ix, iy, ih, race.player);
+    drawCars(g, race.cars, cam, ix, iy, ih, race.player, (c) => this.heat.of(c));
+    this.particles.renderFlames(g, cam);
     this.particles.renderSparks(g, cam);
+    drawVignette(g, view.w, view.h);
     drawMarker(g, Math.round(ix(race.player)) - cam.x, Math.round(iy(race.player)) - cam.y - 26, PR.teal);
     if (focus !== race.player) drawMarker(g, Math.round(ix(focus)) - cam.x, Math.round(iy(focus)) - cam.y - 26, PR.amber);
     g.restore();

@@ -6,6 +6,7 @@ import type { Cam } from './world';
 enum Kind {
   Spark,
   Smoke,
+  Flame,
 }
 
 interface Particle {
@@ -21,6 +22,8 @@ interface Particle {
 }
 
 const POOL_SIZE = 700;
+const FLAME_MIN_MPH = 100;
+const FLAME_COLORS = ['#fff3b0', '#ffc030', '#ff7a18', '#c83010'];
 const SPARK_COLORS = ['#ffffff', '#fff6a0', '#ffd040', '#ff9a20', '#e04010'];
 
 export class Particles {
@@ -86,11 +89,30 @@ export class Particles {
       // smoke grows with the slide (a brief over-the-limit tap does not smoke)
       const amount = slideAmount(car);
       const sliding = amount > 0.15;
+      this.exhaustFlame(car, d, cvx, cvy);
       if ((spinning && Math.abs(car.speed) > 8) || sliding || (st.avg > 42 && Math.abs(car.speed) > 20)) {
         const rate = spinning ? 1 : sliding ? 0.3 + 0.6 * amount : 0.6;
         if (Math.random() < rate) this.smokePuffs(car, cvx, cvy, spinning ? 2 : 1, 1);
       }
     }
+  }
+
+  /** A short flame from the exhaust when the car lifts off at speed (it slows without the brakes). */
+  private exhaustFlame(car: Car, decel: number, cvx: number, cvy: number): void {
+    if (car.braking || car.spinTime > 0 || car.speed < FLAME_MIN_MPH || decel < 5 || decel > 30) return;
+    if (Math.random() > 0.1) return;
+    const ch = Math.cos(car.heading);
+    const sh = Math.sin(car.heading);
+    const side = Math.random() < 0.5 ? -2.5 : 2.5;
+    this.spawn(
+      Kind.Flame,
+      car.x - ch * 13 - sh * side,
+      car.y - sh * 13 + ch * side,
+      cvx * 0.6 - ch * 50,
+      cvy * 0.6 - sh * 50,
+      0.1 + Math.random() * 0.06,
+      2 + Math.random(),
+    );
   }
 
   private smokePuffs(car: Car, cvx: number, cvy: number, count: number, sizeMul: number): void {
@@ -121,7 +143,7 @@ export class Particles {
         p.alive = false;
         continue;
       }
-      const drag = p.kind === Kind.Spark ? 3.5 : 2.2;
+      const drag = p.kind === Kind.Spark ? 3.5 : p.kind === Kind.Flame ? 6 : 2.2;
       const k = Math.max(0, 1 - drag * dt);
       p.vx *= k;
       p.vy *= k;
@@ -144,6 +166,18 @@ export class Particles {
     g.globalAlpha = 1;
   }
 
+  renderFlames(g: CanvasRenderingContext2D, cam: Cam): void {
+    g.globalCompositeOperation = 'lighter';
+    for (const p of this.pool) {
+      if (!p.alive || p.kind !== Kind.Flame) continue;
+      const t = p.age / p.life;
+      g.fillStyle = FLAME_COLORS[Math.min(FLAME_COLORS.length - 1, Math.floor(t * FLAME_COLORS.length))]!;
+      const r = Math.max(1, Math.round(p.size * (1 - 0.5 * t)));
+      g.fillRect(Math.round(p.x - cam.x) - r / 2, Math.round(p.y - cam.y) - r / 2, r, r);
+    }
+    g.globalCompositeOperation = 'source-over';
+  }
+
   renderSparks(g: CanvasRenderingContext2D, cam: Cam): void {
     for (const p of this.pool) {
       if (!p.alive || p.kind !== Kind.Spark) continue;
@@ -159,7 +193,7 @@ export class Particles {
   }
 
   forEachLive(fn: (spark: boolean, x: number, y: number, t: number, size: number) => void): void {
-    for (const p of this.pool) if (p.alive) fn(p.kind === Kind.Spark, p.x, p.y, p.age / p.life, p.size);
+    for (const p of this.pool) if (p.alive && p.kind !== Kind.Flame) fn(p.kind === Kind.Spark, p.x, p.y, p.age / p.life, p.size);
   }
 
   aliveCount(): number {
