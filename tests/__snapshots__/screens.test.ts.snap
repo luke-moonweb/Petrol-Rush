@@ -7,8 +7,8 @@ exports[`screens, headless > a race on a Grand Prix circuit, top-down and in the
     "hash": "5c56000d",
   },
   "topDown": {
-    "calls": 92912,
-    "hash": "e47f1869",
+    "calls": 92916,
+    "hash": "ecc47ceb",
   },
 }
 `;
@@ -25,20 +25,20 @@ exports[`screens, headless > out of fuel in a Grand Prix, the player watches the
 exports[`screens, headless > title → race menu → settings → a race with the cockpit, pause and menu → results; fingerprints of each screen 1`] = `
 {
   "cockpit": {
-    "calls": 4967,
-    "hash": "8ab9d39c",
+    "calls": 4971,
+    "hash": "cfc9eba3",
   },
   "paused": {
-    "calls": 4663,
-    "hash": "04bbb05a",
+    "calls": 4667,
+    "hash": "97300c67",
   },
   "raceMenu": {
     "calls": 3158,
     "hash": "83f93e39",
   },
   "raceMenuLive": {
-    "calls": 4799,
-    "hash": "7d9048ac",
+    "calls": 4803,
+    "hash": "1cbae3f1",
   },
   "results": {
     "calls": 16820,
@@ -57,8 +57,8 @@ exports[`screens, headless > title → race menu → settings → a race with th
     "hash": "5e1edeab",
   },
   "topDown": {
-    "calls": 1744,
-    "hash": "f3de8b62",
+    "calls": 1749,
+    "hash": "b0b09018",
   },
 }
 `;

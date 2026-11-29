@@ -19,6 +19,7 @@ import { wrapAngle } from '../../track/common';
 import { getTrack } from '../../track/tracks';
 import type { Hit } from '../../ui/hit';
 import { drawHudPanel, drawHudTop, drawSkidLamp, fuelOutlook } from '../../ui/hud';
+import { HudView } from '../../ui/hudview';
 import { drawPause, drawRaceMenu, drawRaceSettings, drawResults } from '../../ui/overlays';
 import { ordinal } from '../../ui/text';
 import { PR } from '../../ui/theme';
@@ -61,6 +62,8 @@ export class RaceState implements State {
   private readonly camera = new RaceCamera();
   /** The tape glitch that covers the switch to the cockpit, and the cockpit picture's unrest on a hit (vhs.ts). */
   private readonly glitch = new VhsGlitch();
+  /** The HUD panel's own memory: sliding tower rows, place flashes, needle smoothing (hudview.ts). */
+  private readonly hudView = new HudView();
   private readonly controls = new PlayerControls();
   // What the HUD and the cockpit show of the player's warnings (SKID blink phase, eased limit and LEDs).
   private readonly warnShown = new WarnDisplay();
@@ -382,6 +385,7 @@ export class RaceState implements State {
     this.particles.emit(this.race.cars, dt);
     this.particles.update(dt);
     this.skids.update(this.race.cars, dt);
+    this.hudView.step(this.race, dt);
     this.heat.update(this.race.cars, dt);
     this.updateWatch();
     const focus = this.watched ?? this.race.player;
@@ -457,7 +461,7 @@ export class RaceState implements State {
     this.glitch.draw(g, view, pixelScale, cockpit);
 
     drawHudTop(g, race, this.notices.notice);
-    drawHudPanel(g, race, !cockpit, warn.vRef);
+    drawHudPanel(g, race, !cockpit, warn.vRef, this.hudView);
     if (!cockpit) drawSkidLamp(g, warn, view.x + view.w - 6, view.y + 6);
     const msg = this.message();
     const low = Math.round(view.h * 0.22);

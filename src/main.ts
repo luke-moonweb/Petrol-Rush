@@ -8,6 +8,7 @@ import { TitleState } from './states/title';
 import { prefersTouch, TouchControls } from './touch';
 import { setTouchHints } from './ui/hints';
 import { clearHits, hitAt } from './ui/hit';
+import { drawFade } from './ui/motion';
 
 const canvas = document.getElementById('screen') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
@@ -96,7 +97,7 @@ let last = performance.now();
 if (params.debug) {
   (window as unknown as { __ff: (seconds: number) => void }).__ff = (seconds) => {
     for (let i = Math.round(seconds * CONFIG.STEP_HZ); i > 0; i--) {
-      game.state.update(STEP);
+      game.step(STEP);
       input.endStep();
     }
     acc = 0;
@@ -116,7 +117,7 @@ function frame(now: number): void {
       game.fit = !game.fit;
       resize();
     }
-    game.state.update(STEP);
+    game.step(STEP);
     input.endStep();
     acc -= STEP;
     steps++;
@@ -132,5 +133,7 @@ function draw(): void {
   ctx.imageSmoothingEnabled = false;
   clearHits(renderScale);
   game.state.render(ctx, Math.min(1, acc / STEP));
+  ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
+  drawFade(ctx, layout.w, layout.h);
 }
 requestAnimationFrame(frame);

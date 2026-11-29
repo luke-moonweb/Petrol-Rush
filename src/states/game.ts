@@ -5,6 +5,7 @@ import { loadPrefs, type Prefs } from '../prefs';
 import type { TouchLayout } from '../touch';
 import { trackIds } from '../track/tracks';
 import type { Hit } from '../ui/hit';
+import { startFade, stepMotion } from '../ui/motion';
 
 export interface State {
   update(dt: number): void;
@@ -101,6 +102,13 @@ export class Game {
 
   set(state: State): void {
     this.state = state;
+    startFade();
+  }
+
+  /** One game step: the screen's update, then the shared motion clock (menu highlight, screen fade). */
+  step(dt: number): void {
+    this.state.update(dt);
+    stepMotion(dt);
   }
 
   toTitle(): void {

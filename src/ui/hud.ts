@@ -6,6 +6,7 @@ import { lapsOfFuel, lapsToFinish } from '../race/fuel';
 import type { Race } from '../race/race';
 import type { Warn } from '../race/warnings';
 import { fmtKph, toKph } from '../units';
+import type { HudView } from './hudview';
 import { FONT_UI } from './text';
 import { FONT_BLACK, PR } from './theme';
 
@@ -209,7 +210,13 @@ function gapLabel(race: Race, i: number, list: ReturnType<Race['standings']>): s
 }
 
 /** `gauges` is false in the cockpit, whose dash carries the speedo and fuel gauge itself. */
-export function drawHudPanel(g: CanvasRenderingContext2D, race: Race, gauges = true, redFrom: number = CONFIG.SPIN_MPH): void {
+export function drawHudPanel(
+  g: CanvasRenderingContext2D,
+  race: Race,
+  gauges = true,
+  redFrom: number = CONFIG.SPIN_MPH,
+  view?: HudView,
+): void {
   const b = layout.panel;
   g.fillStyle = PR.night;
   g.fillRect(b.x, b.y, b.w, b.h);
@@ -218,27 +225,27 @@ export function drawHudPanel(g: CanvasRenderingContext2D, race: Race, gauges = t
   const fuel = p.finished ? null : fuelOutlook(race);
   if (layout.mode === 'wide') {
     g.fillRect(b.x + b.w - 1, b.y, 1, b.h);
-    drawTower(g, race, { x: b.x, y: b.y, w: b.w, h: b.h }, 1);
+    drawTower(g, race, { x: b.x, y: b.y, w: b.w, h: b.h }, 1, view);
     if (!gauges) return;
-    drawSpeedo(g, p.speed, b.x + 62, b.y + 366, 54, redFrom);
-    drawFuelGauge(g, p.fuel, race.time, b.x + 62, b.y + 424, 34);
+    drawSpeedo(g, p.speed, b.x + 62, b.y + 366, 54, redFrom, view?.shownSpeed(p.speed));
+    drawFuelGauge(g, p.fuel, race.time, b.x + 62, b.y + 424, 34, view?.shownFuel(p.fuel));
     drawFuelLaps(g, fuel, b.x + 62, b.y + 446);
     return;
   }
   g.fillRect(b.x, b.y, b.w, 1);
   if (!gauges) {
-    drawTower(g, race, { x: b.x, y: b.y, w: b.w, h: b.h }, 2);
+    drawTower(g, race, { x: b.x, y: b.y, w: b.w, h: b.h }, 2, view);
     return;
   }
   const gaugeW = 132;
   g.fillRect(b.x + gaugeW, b.y, 1, b.h);
-  drawSpeedo(g, p.speed, b.x + gaugeW / 2, b.y + 72, 54, redFrom);
-  drawFuelGauge(g, p.fuel, race.time, b.x + gaugeW / 2, b.y + 146, 34);
+  drawSpeedo(g, p.speed, b.x + gaugeW / 2, b.y + 72, 54, redFrom, view?.shownSpeed(p.speed));
+  drawFuelGauge(g, p.fuel, race.time, b.x + gaugeW / 2, b.y + 146, 34, view?.shownFuel(p.fuel));
   drawFuelLaps(g, fuel, b.x + gaugeW / 2, b.y + 168);
-  drawTower(g, race, { x: b.x + gaugeW, y: b.y, w: b.w - gaugeW, h: b.h }, 2);
+  drawTower(g, race, { x: b.x + gaugeW, y: b.y, w: b.w - gaugeW, h: b.h }, 2, view);
 }
 
-function drawTower(g: CanvasRenderingContext2D, race: Race, box: Box, cols: number): void {
+function drawTower(g: CanvasRenderingContext2D, race: Race, box: Box, cols: number, view?: HudView): void {
   const list = race.standings();
   const x0 = box.x + 4;
   const colGap = 6;
@@ -267,8 +274,13 @@ function drawTower(g: CanvasRenderingContext2D, race: Race, box: Box, cols: numb
   }
   list.forEach((car, i) => {
     x = x0 + Math.floor(i / perCol) * (w + colGap);
-    const ry = y + 1 + (i % perCol) * rowH;
+    const ry = y + 1 + (view ? Math.max(0, Math.min(perCol - 1, view.place(car, i) - Math.floor(i / perCol) * perCol)) : i % perCol) * rowH;
     const me = car.isPlayer;
+    const fl = view?.flash(car);
+    if (fl) {
+      g.fillStyle = `rgba(${fl.sign > 0 ? '60,220,120' : '240,70,60'},${(0.5 * fl.k).toFixed(3)})`;
+      g.fillRect(x, ry, w, rowH);
+    }
     if (me) {
       g.fillStyle = 'rgba(18,181,166,0.35)';
       g.fillRect(x, ry, w, rowH);
@@ -377,8 +389,10 @@ export function drawSpeedo(
   cy: number,
   r: number,
   redFrom: number = CONFIG.SPIN_MPH,
+  needleMph: number = mph,
 ): void {
   const v = Math.min(DIAL_MAX_KPH, Math.abs(toKph(mph)));
+  const nv = Math.min(DIAL_MAX_KPH, Math.abs(toKph(needleMph)));
   const ang = (kph: number) => Math.PI + (kph / DIAL_MAX_KPH) * Math.PI;
   const red = Math.max(0, Math.min(DIAL_MAX_KPH, toKph(redFrom)));
   g.save();
@@ -422,15 +436,24 @@ export function drawSpeedo(
   g.fillStyle = PR.tealLight;
   g.font = `bold 12px "Courier New", monospace`;
   g.fillText(fmtKph(mph), cx, cy - 14);
-  needle(g, cx, cy, ang(v), r - 7);
+  needle(g, cx, cy, ang(nv), r - 7);
   g.fillStyle = PR.muted;
   g.font = `6px ${FONT_BLACK}`;
   g.fillText('KM/H', cx, cy + 7);
   g.restore();
 }
 
-export function drawFuelGauge(g: CanvasRenderingContext2D, fuel: number, time: number, cx: number, cy: number, r: number): void {
+export function drawFuelGauge(
+  g: CanvasRenderingContext2D,
+  fuel: number,
+  time: number,
+  cx: number,
+  cy: number,
+  r: number,
+  needleFuel: number = fuel,
+): void {
   const f = Math.max(0, Math.min(1, fuel));
+  const nf = Math.max(0, Math.min(1, needleFuel));
   const ang = (val: number) => Math.PI + val * Math.PI;
   g.save();
   semiDial(g, cx, cy, r);
@@ -456,7 +479,7 @@ export function drawFuelGauge(g: CanvasRenderingContext2D, fuel: number, time: n
   g.fillText('E', cx - r + 9, cy - 3);
   g.fillText('½', cx, cy - r + 15);
   g.fillText('F', cx + r - 9, cy - 3);
-  needle(g, cx, cy, ang(f), r - 7);
+  needle(g, cx, cy, ang(nf), r - 7);
   const lit = f < CONFIG.LOW_FUEL && Math.floor(time * 3) % 2 === 0;
   const ic = lit ? PR.amber : PR.muted;
   if (lit) {
