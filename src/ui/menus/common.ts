@@ -1,6 +1,7 @@
 import { CONFIG } from '../../config';
 import { frameRect, inFrame, layout } from '../../layout';
 import { hintList } from '../hints';
+import { selection } from '../motion';
 import { FONT_UI, text } from '../text';
 import { FONT_BLACK, PR } from '../theme';
 
@@ -226,12 +227,27 @@ export function darkPanel(g: CanvasRenderingContext2D, x: number, y: number, w: 
 }
 
 export function skewButton(g: CanvasRenderingContext2D, label: string, sel: boolean, right: number, cy: number, w: number): void {
+  const { grow, pulse } = selection(`${label}@${Math.round(cy)}`, sel);
   skewBox(g, right - w / 2, cy, w, 34, 12, () => {
     g.fillStyle = PR.ink;
     g.fillRect(4, 4, w, 34);
     g.fillRect(0, 0, w, 34);
-    g.fillStyle = sel ? PR.ultra : PR.cream;
+    g.fillStyle = PR.cream;
     g.fillRect(3, 3, w - 6, 28);
+    if (grow > 0) {
+      // the highlight grows from the left edge, then breathes
+      g.fillStyle = PR.ultra;
+      g.fillRect(3, 3, (w - 6) * grow, 28);
+      if (pulse > 0) {
+        g.fillStyle = `rgba(255,255,255,${(0.05 + 0.1 * pulse).toFixed(3)})`;
+        g.fillRect(3, 3, w - 6, 28);
+      }
+    }
   });
-  text(g, label, right - w / 2, cy + 5, { font: `13px ${FONT_BLACK}`, align: 'center', color: sel ? PR.mango : PR.ultra, shadow: null });
+  text(g, label, right - w / 2, cy + 5, {
+    font: `13px ${FONT_BLACK}`,
+    align: 'center',
+    color: sel && grow > 0.5 ? PR.mango : PR.ultra,
+    shadow: null,
+  });
 }

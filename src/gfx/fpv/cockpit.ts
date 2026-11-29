@@ -3,6 +3,7 @@ import type { Race } from '../../race/race';
 import type { Warn } from '../../race/warnings';
 import { createRng } from '../../sim/rng';
 import { drawFuelGauge, drawFuelLaps, drawSpeedo, type FuelOutlook, fuelOutlook } from '../../ui/hud';
+import { reducedMotion } from '../../ui/motion';
 import { FONT_BLACK, PR } from '../../ui/theme';
 import { CAR_SCHEMES } from '../vehicles';
 import { cabinFor, cabinReadout, joltOffset, LED_COUNT, type Readout } from './cabin';
@@ -799,11 +800,7 @@ function drawLamps(g: CanvasRenderingContext2D, gm: Geom, r: Readout): void {
   }
 }
 
-let motion: MediaQueryList | null = null;
-export function reducedMotion(): boolean {
-  if (!motion && typeof matchMedia === 'function') motion = matchMedia('(prefers-reduced-motion: reduce)');
-  return motion?.matches ?? false;
-}
+export { reducedMotion };
 
 const HAND_DEG = 50;
 
