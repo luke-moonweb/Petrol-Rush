@@ -7,7 +7,7 @@ import { makeCanvas } from '../../sprites';
 import { drawCenter, drawCenterLights, PADDOCK_ORIGIN } from '../oval/paddock';
 import { drawPitLabels, drawPitRoad, drawPitSigns, type PitPaint } from '../oval/pit';
 import { COL, FONT_BLACK } from '../style';
-import { type CircuitTheme, THEMES } from './theme';
+import { type CircuitTheme, type Decor, THEMES } from './theme';
 
 const STEP = 4;
 export const WALL_W = 8;
@@ -106,7 +106,9 @@ export function buildCircuitCanvas(track: SegmentTrack): HTMLCanvasElement {
   const rng = createRng(track.len | 0);
 
   drawGround(ctx, rng);
+  drawDecor(ctx, true);
   drawProps(ctx, createRng(7 + (track.len | 0)));
+  drawDecor(ctx, false);
   drawRoad(ctx);
   drawPitComplex(ctx);
   drawGrid(ctx);
@@ -121,6 +123,7 @@ export function buildCircuitCanvas(track: SegmentTrack): HTMLCanvasElement {
   g.restore();
   withPaddock(track, g, () => drawCenterLights(g, createRng(78)));
   drawPropGlow(ctx, createRng(7 + (track.len | 0)));
+  drawDecorGlow(ctx);
   drawLitFinish(g, track);
   return c;
 }
@@ -158,6 +161,7 @@ function drawGround(ctx: Ctx, rng: Rng): void {
     g.fillRect(x, y, r, r);
   }
   g.globalAlpha = 1;
+  theme.groundDetail?.(g, W, H);
 }
 
 /** Inside the lap (ray casting against the centre line). */
@@ -178,20 +182,20 @@ function onLand(ctx: Ctx, x: number, y: number, margin = 0): boolean {
 }
 
 /** Free ground for scenery: away from the track, the pit lane and the paddock. */
-function propSpots(ctx: Ctx, rng: Rng): Pt[] {
-  const { track, theme } = ctx;
+function propSpots(ctx: Ctx, rng: Rng, density = ctx.theme.density, propR = ctx.theme.propR, water = false): Pt[] {
+  const { track } = ctx;
   const geo = track.pit.geo;
   const spots: Pt[] = [];
-  const n = Math.round(((track.worldW * track.worldH) / 10000) * theme.density);
-  const clear = HALF_W + WALL_W + SHOULDER_W + 20 + theme.propR;
+  const n = Math.round(((track.worldW * track.worldH) / 10000) * density);
+  const clear = HALF_W + WALL_W + SHOULDER_W + 20 + propR;
   const fx = geo.x0 + track.finishAt;
   for (let i = 0; i < n * 3 && spots.length < n; i++) {
-    const x = theme.propR + rng() * (track.worldW - 2 * theme.propR);
-    const y = theme.propR + rng() * (track.worldH - 2 * theme.propR);
+    const x = propR + rng() * (track.worldW - 2 * propR);
+    const y = propR + rng() * (track.worldH - 2 * propR);
     if (Math.abs(track.project(x, y).d) < clear) continue;
-    if (x > fx - 720 && x < fx + 700 && y > geo.y0 - 260 - theme.propR && y < geo.y0 + 20) continue;
-    if (x > geo.x0 - 20 && x < geo.x0 + track.mainLen + 20 && y > geo.y0 - 140 - theme.propR && y < geo.y0) continue;
-    if (!onLand(ctx, x, y, theme.propR)) continue;
+    if (x > fx - 720 && x < fx + 700 && y > geo.y0 - 260 - propR && y < geo.y0 + 20) continue;
+    if (x > geo.x0 - 20 && x < geo.x0 + track.mainLen + 20 && y > geo.y0 - 140 - propR && y < geo.y0) continue;
+    if (water ? onLand(ctx, x, y, -propR) : !onLand(ctx, x, y, propR)) continue;
     spots.push([x, y]);
   }
   return spots;
@@ -210,6 +214,27 @@ export function circuitGround(track: SegmentTrack): { inside(x: number, y: numbe
 
 function drawProps(ctx: Ctx, rng: Rng): void {
   for (const [x, y] of propSpots(ctx, rng)) ctx.theme.prop(ctx.g, x, y, rng);
+}
+
+/** Where one layer of extra scenery stands; a stream of its own, so the props and the cockpit keep theirs. */
+function decorSpots(ctx: Ctx, d: Decor, i: number): Pt[] {
+  return propSpots(ctx, createRng(311 + 97 * i + (ctx.track.len | 0)), d.density, d.r, d.water);
+}
+
+const spotRng = (x: number, y: number): Rng => createRng(Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663));
+
+function drawDecor(ctx: Ctx, under: boolean): void {
+  ctx.theme.decor?.forEach((d, i) => {
+    if (!!d.under !== under) return;
+    for (const [x, y] of decorSpots(ctx, d, i)) d.draw(ctx.g, x, y, spotRng(x, y));
+  });
+}
+
+function drawDecorGlow(ctx: Ctx): void {
+  ctx.theme.decor?.forEach((d, i) => {
+    if (!d.glow) return;
+    for (const [x, y] of decorSpots(ctx, d, i)) d.glow(ctx.g, x, y, spotRng(x, y));
+  });
 }
 
 function drawPropGlow(ctx: Ctx, rng: Rng): void {
