@@ -7,8 +7,8 @@ exports[`screens, headless > a race on a Grand Prix circuit, top-down and in the
     "hash": "5c56000d",
   },
   "topDown": {
-    "calls": 88725,
-    "hash": "d0217b4a",
+    "calls": 92912,
+    "hash": "e47f1869",
   },
 }
 `;
